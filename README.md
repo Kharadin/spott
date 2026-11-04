@@ -24,7 +24,52 @@ NEXT_PUBLIC_UNSPLASH_ACCESS_KEY=
 GEMINI_API_KEY=
 ```
 
+## Convex proxy (read this before touching endpoints/images)
+
+Everything Convex-related normally goes through an nginx reverse proxy on a **subdomain** of
+`bereg-go.ru` (`bereg-go.ru` itself is served by Vercel, `proxy.bereg-go.ru` is an A-record
+pointing at the VPS that runs nginx — see `nginx.config2.md`):
+
+```
+browser ─► https://proxy.bereg-go.ru ─► brave-dinosaur-650.convex.cloud
+              location /               -> websocket / queries / mutations tunnel
+              location /event-images/  -> 30 day disk cache of Convex storage files
+```
+
+Only **one** module decides which endpoint is used — `lib/convex-endpoints.js`:
+
+| Consumer | File | Behaviour |
+| --- | --- | --- |
+| Realtime/queries/mutations in the browser | `app/ConvexClientProvider.jsx` | `CONVEX_CLIENT_URL` |
+| Every `next/image` URL | `image-loader.js` (wired in `next.config.mjs` via `loader: 'custom'` + `loaderFile`) | rewrites `/api/storage/<id>` → `/event-images/<id>` and `images.unsplash.com/...` → `/unsplash/...` |
+| `/api/auth/*` (server side) | `app/api/auth/*/route.js` | always direct: `NEXT_PUBLIC_CONVEX_URL` |
+
+### Turning the proxy off (temporarily)
+
+Add to `.env.local` and restart the dev server (env values are inlined at build time):
+
+```
+NEXT_PUBLIC_USE_CONVEX_PROXY=false
+```
+
+That makes the browser connect to `brave-dinosaur-650.convex.cloud` directly and makes
+`image-loader.js` return the original Convex storage URL / the Unsplash CDN URL with
+`?w=&q=` appended. Unset = proxy ON, so nothing changes in production unless you set the
+variable there too. Rollback = set it back to `true` (or delete the line).
+
+### How images are produced
+
+1. `components/unsplash-image-picker.jsx` → `api.files.generateUploadUrl` → POST file →
+   `{ storageId }` → `api.files.getImageUrl` → `ctx.storage.getUrl(storageId)`
+   (`convex/files.js`) → e.g. `https://brave-dinosaur-650.convex.cloud/api/storage/<id>`,
+   stored as `event.coverImage`.
+2. `<Image src={event.coverImage}>` → `image-loader.js` (custom loader, so there is **no**
+   `/_next/image` optimisation request and `images.remotePatterns` is not enforced).
+
+---
+
 OLD: 
+
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app).
 
 ## Getting Started
