@@ -21,16 +21,16 @@ const nextConfig = {
         hostname: 'brave-dinosaur-650.convex.cloud',
         pathname: '/api/storage/**',
       },
-      // 2. Pattern for your Kazakhstan Proxy Image Endpoint (Crucial for Production)
+      // 3. Pattern for nginx proxy on VPS (third country)
       {
         protocol: 'https',
         hostname: 'proxy.bereg-go.ru',
-        pathname: '/event-images/**', // <--- Matches your loader output
+        pathname: '/event-images/**',
       },
       {
         protocol: 'https',
         hostname: 'proxy.bereg-go.ru',
-        pathname: '/unsplash/**', // 👈 MAKE SURE THIS IS PRESENT
+        pathname: '/unsplash/**',
       },
     ],
     unoptimized: false
